@@ -1,10 +1,15 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   exportReceipt,
   receiptFilename,
 } from "./lib/export-receipt";
+import {
+  buildPrintSequence,
+  printPhaseLabel,
+  type PrintPhase,
+} from "./lib/print-motion";
 import { generateReceipt, type ReceiptData } from "./lib/receipt";
 
 const initialInput = "开了三场会，什么也没决定";
@@ -18,21 +23,27 @@ const examples = [
 
 function ReceiptCard({
   data,
-  printing,
+  printPhase,
   receiptRef,
 }: {
   data: ReceiptData;
-  printing: boolean;
+  printPhase: PrintPhase;
   receiptRef: React.RefObject<HTMLDivElement | null>;
 }) {
+  const isActive = printPhase !== "idle";
+
   return (
-    <div className="printer" aria-live="polite">
+    <div
+      className={`printer is-${printPhase}${isActive ? " is-active" : ""}`}
+      aria-live="polite"
+      aria-busy={isActive}
+    >
       <div className="printer-top" aria-hidden="true">
         <span className="printer-mark">MR–01</span>
         <span className="printer-light" />
       </div>
       <div className="printer-slot" aria-hidden="true" />
-      <div className={`receipt-stage${printing ? " is-printing" : ""}`}>
+      <div className={`receipt-stage is-${printPhase}`}>
         <div className="receipt" ref={receiptRef}>
           <div className="receipt-kicker">
             <span>MOOD RECEIPT</span>
@@ -85,17 +96,41 @@ function ReceiptCard({
 export default function Home() {
   const [input, setInput] = useState(initialInput);
   const [receipt, setReceipt] = useState(() => generateReceipt(initialInput));
-  const [printing, setPrinting] = useState(false);
+  const [printPhase, setPrintPhase] = useState<PrintPhase>("idle");
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const receiptRef = useRef<HTMLDivElement>(null);
+  const printTimersRef = useRef<number[]>([]);
+  const printing = printPhase !== "idle";
+
+  useEffect(() => {
+    return () => {
+      printTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
 
   function printReceipt() {
     if (printing) return;
+    printTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+    printTimersRef.current = [];
     setSaveStatus("");
-    setPrinting(true);
     setReceipt(generateReceipt(input));
-    window.setTimeout(() => setPrinting(false), 900);
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    buildPrintSequence(reducedMotion).forEach((step) => {
+      if (step.at === 0) {
+        setPrintPhase(step.phase);
+        return;
+      }
+
+      const timer = window.setTimeout(() => {
+        setPrintPhase(step.phase);
+      }, step.at);
+      printTimersRef.current.push(timer);
+    });
   }
 
   async function saveReceipt() {
@@ -167,13 +202,19 @@ export default function Home() {
               <span>{input.length}/60</span>
             </div>
             <button
-              className="print-button"
+              className={`print-button is-${printPhase}`}
               type="button"
               onClick={printReceipt}
               disabled={printing}
             >
-              <span>{printing ? "正在打印…" : "打印今日精神状态"}</span>
-              <b aria-hidden="true">↗</b>
+              <span>{printPhaseLabel(printPhase)}</span>
+              <b aria-hidden="true">
+                {printPhase === "idle"
+                  ? "↗"
+                  : printPhase === "complete"
+                    ? "✓"
+                    : "···"}
+              </b>
             </button>
           </div>
 
@@ -194,11 +235,15 @@ export default function Home() {
         <div className="product-view">
           <div className="product-caption">
             <span>你的今日凭证</span>
-            <span>LIVE PREVIEW</span>
+            <span aria-live="polite">
+              {printPhase === "idle"
+                ? "LIVE PREVIEW"
+                : printPhaseLabel(printPhase)}
+            </span>
           </div>
           <ReceiptCard
             data={receipt}
-            printing={printing}
+            printPhase={printPhase}
             receiptRef={receiptRef}
           />
           <div className="product-actions">
