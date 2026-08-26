@@ -11,6 +11,7 @@ describe("generateReceipt", () => {
     expect(receipt.input).toBe("开了三场会，什么也没决定");
     expect(receipt.items.map((item) => item.label)).toContain("无效开会");
     expect(receipt.settlement).toContain("不被 @");
+    expect(receipt.timeLabel).toBe("12:00");
   });
 
   it("returns a useful fallback and is deterministic", () => {
