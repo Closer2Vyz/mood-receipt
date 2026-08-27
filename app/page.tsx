@@ -225,7 +225,11 @@ export default function Home() {
 
       <section className="workspace" id="main">
         <div className="intro">
-          <h1>把今天，打成一张票。</h1>
+          <h1>
+            把今天，
+            <br />
+            打成一张票。
+          </h1>
           <p className="lede">写下今天发生的事，看看它最后会被结算成什么状态。</p>
 
           <label className="field-label" htmlFor="today-input">
