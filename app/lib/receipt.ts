@@ -1,3 +1,9 @@
+import {
+  DIMENSION_ORDER,
+  type DimensionId,
+  type ScoredAssessment,
+} from "./assessment";
+
 export type ReceiptItem = {
   label: string;
   value: string;
@@ -10,88 +16,150 @@ export type ReceiptData = {
   input: string;
   items: ReceiptItem[];
   score: number;
+  status: string;
+  summary: string;
+  reasons: string[];
   settlement: string;
   footer: string;
 };
 
-type Scenario = {
-  keywords: string[];
-  items: Array<[string, string[]]>;
-  settlements: string[];
+const dimensionLabels: Record<DimensionId, string> = {
+  workload: "任务负荷",
+  urgency: "时间压力",
+  fatigue: "身体电量",
+  social: "社交余额",
+  frustration: "有效进度",
+  emotion: "情绪负荷",
 };
 
-const scenarios: Scenario[] = [
-  {
-    keywords: ["会", "加班", "老板", "工作", "上班", "班味"],
-    items: [
-      ["无效开会", ["3 次", "循环播放", "占用 2.5h"]],
-      ["强装镇定", ["8 小时", "持续在线", "熟练度 99%"]],
-      ["剩余电量", ["12%", "勉强开机", "请勿打扰"]],
-    ],
-    settlements: ["应报销：一个不被 @ 的晚上"],
-  },
-  {
-    keywords: ["考试", "作业", "论文", "学习", "ddl", "截止"],
-    items: [
-      ["知识入账", ["0.7 页", "正在加载", "稍后到账"]],
-      ["截止日期", ["正在靠近", "贴脸提醒", "拒绝查看"]],
-      ["自我安慰", ["先睡再说", "明天一定", "还能抢救"]],
-    ],
-    settlements: ["应报销：一次无负担的早睡", "建议补偿：半天合法发呆"],
-  },
-  {
-    keywords: ["消息", "回复", "社交", "聊天", "已读"],
-    items: [
-      ["消息未回", ["7 条", "稍后处理", "精神离线"]],
-      ["礼貌微笑", ["已透支", "自动续费", "库存不足"]],
-      ["独处余额", ["急需充值", "剩余 5%", "等待到账"]],
-    ],
-    settlements: ["应报销：两个小时的绝对安静", "建议补偿：今晚不用解释"],
-  },
-  {
-    keywords: ["累", "困", "睡", "疲惫", "没精神", "充电"],
-    items: [
-      ["清醒时长", ["勉强维持", "已超预算", "读取失败"]],
-      ["灵魂在线", ["2%", "偶尔闪烁", "暂无响应"]],
-      ["休息欠款", ["严重逾期", "待补 8h", "利息上涨"]],
-    ],
-    settlements: ["应报销：一觉睡到自然醒", "建议补偿：关闭所有闹钟"],
-  },
-];
-
-const fallbackScenario: Scenario = {
-  keywords: [],
-  items: [
-    ["今日情绪", ["成分复杂", "暂未命名", "轻微超载"]],
-    ["正常营业", ["表面上", "低功耗模式", "间歇在线"]],
-    ["快乐余额", ["等待到账", "库存盘点中", "仍有一点"]],
+const statusPools: Record<DimensionId, Array<[string, string]>> = {
+  workload: [
+    ["轻量运行", "少量占用"],
+    ["持续占用", "队列增加"],
+    ["队列堆积", "多线程超载"],
+    ["接近满载", "拒绝追加"],
   ],
-  settlements: ["应报销：一件不用解释的小事", "建议补偿：今晚对自己好一点"],
+  urgency: [
+    ["尚有余量", "时钟正常"],
+    ["正在靠近", "开始催促"],
+    ["贴脸提醒", "倒计时加速"],
+    ["红线预警", "现在就要"],
+  ],
+  fatigue: [
+    ["尚可开机", "电量平稳"],
+    ["低功耗模式", "需要充电"],
+    ["电量告急", "勉强在线"],
+    ["仅剩应急电量", "接近停机"],
+  ],
+  social: [
+    ["库存充足", "正常接收"],
+    ["缓慢扣款", "回复降速"],
+    ["库存不足", "等待静音"],
+    ["账户透支", "拒绝新消息"],
+  ],
+  frustration: [
+    ["仍在推进", "损耗可控"],
+    ["推进缓慢", "部分空转"],
+    ["大面积空转", "结果待到账"],
+    ["本轮近乎白做", "产出读取失败"],
+  ],
+  emotion: [
+    ["基本平稳", "轻微波动"],
+    ["后台占用", "偶尔弹窗"],
+    ["持续占用", "难以忽略"],
+    ["接近满载", "请勿追加刺激"],
+  ],
 };
 
-function hashText(text: string) {
-  return [...text].reduce(
-    (value, character) =>
-      (value * 31 + character.charCodeAt(0)) >>> 0,
-    17,
-  );
+const settlementPools: Record<DimensionId | "neutral", [string, string]> = {
+  workload: ["应报销：一段不被安排的时间", "建议补偿：今晚停止接收新任务"],
+  urgency: ["应报销：一次不看倒计时的休息", "建议补偿：给今天留一点缓冲"],
+  fatigue: ["应报销：一觉睡到自然醒", "建议补偿：今晚早点结束营业"],
+  social: ["应报销：两个小时的绝对安静", "建议补偿：今晚不用解释"],
+  frustration: ["应报销：一次真正有结果的努力", "建议补偿：暂停无效返工"],
+  emotion: ["应报销：一件不用解释的小事", "建议补偿：给今天留一点空白"],
+  neutral: ["建议补偿：今晚对自己好一点", "应报销：一段无安排时间"],
+};
+
+function stableHash(text: string) {
+  let hash = 2166136261;
+  for (const character of text) {
+    hash ^= character.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
 }
 
-function pick<T>(values: T[], hash: number, offset: number) {
-  return values[(hash + offset) % values.length];
+function scoreStatus(score: number) {
+  if (score <= 24) return "轻量运行";
+  if (score <= 44) return "低功耗";
+  if (score <= 69) return "勉强在线";
+  return "请勿追加任务";
 }
 
-export function generateReceipt(
-  input: string,
+function severityBand(points: number) {
+  if (points <= 9) return 0;
+  if (points <= 18) return 1;
+  if (points <= 27) return 2;
+  return 3;
+}
+
+function activeDimensions(assessment: ScoredAssessment) {
+  return DIMENSION_ORDER
+    .map((dimension, index) => ({
+      dimension,
+      index,
+      points: assessment.dimensions[dimension],
+    }))
+    .filter(({ points }) => points > 0);
+}
+
+function receiptItems(assessment: ScoredAssessment, hash: number) {
+  const active = activeDimensions(assessment);
+  const selected = [...active]
+    .sort((a, b) => b.points - a.points || a.index - b.index)
+    .slice(0, 3)
+    .sort((a, b) => a.index - b.index);
+  const items: ReceiptItem[] = selected.map(({ dimension, index, points }) => {
+    const band = severityBand(points);
+    const options = statusPools[dimension][band];
+    return {
+      label: dimensionLabels[dimension],
+      value: options[(hash + index * 17 + band * 7) % 2],
+    };
+  });
+  const status = scoreStatus(assessment.score);
+
+  if (selected.length === 0) {
+    return [
+      {
+        label: "正常营业",
+        value: assessment.recovery > 0 ? "状态在线" : "信息有限",
+      },
+      { label: "恢复余额", value: `${Math.max(4, 100 - assessment.score)}%` },
+      { label: "今日模式", value: status },
+    ];
+  }
+  if (selected.length === 1) {
+    items.push(
+      { label: "恢复余额", value: `${Math.max(4, 100 - assessment.score)}%` },
+      { label: "今日模式", value: status },
+    );
+  } else if (selected.length === 2) {
+    items.push({ label: "今日模式", value: status });
+  }
+  return items;
+}
+
+export function buildReceipt(
+  assessment: ScoredAssessment,
   date = new Date(),
 ): ReceiptData {
-  const clean = input.trim().slice(0, 60) || "今天说不上来";
-  const normalized = clean.toLowerCase();
-  const hash = hashText(clean);
-  const scenario =
-    scenarios.find((entry) =>
-      entry.keywords.some((word) => normalized.includes(word)),
-    ) ?? fallbackScenario;
+  const hash = stableHash(assessment.stableText);
+  const active = activeDimensions(assessment).sort(
+    (a, b) => b.points - a.points || a.index - b.index,
+  );
+  const settlementKey = active[0]?.dimension ?? "neutral";
 
   return {
     serial: `NO.${String(hash % 1_000_000).padStart(6, "0")}`,
@@ -107,13 +175,13 @@ export function generateReceipt(
       hour12: false,
       timeZone: "Asia/Shanghai",
     }).format(date),
-    input: clean,
-    items: scenario.items.map(([label, values], index) => ({
-      label,
-      value: pick(values, hash, index * 13),
-    })),
-    score: 40 + (hash % 60),
-    settlement: pick(scenario.settlements, hash, 29),
+    input: assessment.input,
+    items: receiptItems(assessment, hash),
+    score: assessment.score,
+    status: scoreStatus(assessment.score),
+    summary: `主要损耗：${assessment.reasons.join(" + ")}`,
+    reasons: [...assessment.reasons],
+    settlement: settlementPools[settlementKey][(hash + 29) % 2],
     footer: "本小票不具备报销效力，但你的疲惫有效。",
   };
 }
