@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "今日精神小票",
-  description: "把今天的精神状态，打印出来。",
+  description: "把今天发生的事，打成一张精神小票。",
 };
 
 export default function RootLayout({

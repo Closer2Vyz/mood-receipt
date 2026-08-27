@@ -16,7 +16,7 @@ export async function exportReceipt(
   const dataUrl = await toPng(node, {
     pixelRatio: 2,
     cacheBust: true,
-    backgroundColor: "#fbfaf5",
+    backgroundColor: "#fffefb",
   });
   const link = document.createElement("a");
   link.download = filename;

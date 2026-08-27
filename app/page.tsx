@@ -1,107 +1,147 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  exportReceipt,
-  receiptFilename,
-} from "./lib/export-receipt";
+import { analyzeInput } from "./lib/assessment";
+import { exportReceipt, receiptFilename } from "./lib/export-receipt";
 import {
   buildPrintSequence,
+  printButtonLabel,
   printPhaseLabel,
   type PrintPhase,
 } from "./lib/print-motion";
-import { generateReceipt, type ReceiptData } from "./lib/receipt";
+import { buildReceipt, type ReceiptData } from "./lib/receipt";
 
-const initialInput = "开了三场会，什么也没决定";
+const initialInput = "今天出来看了场雨";
 
 const examples = [
   initialInput,
-  "论文还剩两天，我决定先整理桌面",
-  "消息看见了，但真的不知道怎么回",
-  "睡了八小时，醒来还是像没充上电",
+  "论文明天截止，还没开始",
+  "睡了八小时，醒来还是累",
 ];
+
+function initialReceipt() {
+  const result = analyzeInput(initialInput);
+  if (result.kind !== "scored") throw new Error("initial input must be printable");
+  return buildReceipt(result.assessment);
+}
 
 function ReceiptCard({
   data,
   printPhase,
+  hasPrinted,
   receiptRef,
 }: {
   data: ReceiptData;
   printPhase: PrintPhase;
-  receiptRef: React.RefObject<HTMLDivElement | null>;
+  hasPrinted: boolean;
+  receiptRef: React.RefObject<HTMLElement | null>;
 }) {
-  const isActive = printPhase !== "idle";
+  const printing = printPhase !== "idle";
 
   return (
     <div
-      className={`printer is-${printPhase}${isActive ? " is-active" : ""}`}
+      className={`printer is-${printPhase}${printing ? " is-active" : ""}`}
       aria-live="polite"
-      aria-busy={isActive}
+      aria-busy={printing}
+      aria-label={hasPrinted ? `精神小票，损耗 ${data.score} 分` : "精神小票打印机待机中"}
     >
-      <div className="printer-top" aria-hidden="true">
-        <span className="printer-mark">MR–01</span>
-        <span className="printer-light" />
-      </div>
-      <div className="printer-slot" aria-hidden="true" />
-      <div className={`receipt-stage is-${printPhase}`}>
-        <div className="receipt" ref={receiptRef}>
-          <div className="receipt-kicker">
-            <span>MOOD RECEIPT</span>
-            <span>{data.serial}</span>
-          </div>
-
-          <div className="receipt-title">
-            <span className="receipt-star">✦</span>
-            <div>
-              <strong>今日精神小票</strong>
-              <span>仅限本人查收</span>
-            </div>
-          </div>
-
-          <div className="receipt-meta">
-            <span>{data.dateLabel}</span>
-            <span>{data.timeLabel}</span>
-          </div>
-
-          <blockquote>“{data.input}”</blockquote>
-
-          <div className="receipt-items">
-            <div className="receipt-items-head">
-              <span>ITEM</span>
-              <span>STATUS</span>
-            </div>
-            {data.items.map((item) => (
-              <div className="receipt-item" key={item.label}>
-                <span>{item.label}</span>
-                <strong>{item.value}</strong>
-              </div>
-            ))}
-          </div>
-
-          <div className="receipt-total">
-            <span>今日精神损耗</span>
-            <strong>{data.score}%</strong>
-          </div>
-
-          <p className="settlement">{data.settlement}</p>
-
-          <div className="barcode" aria-hidden="true" />
-          <p className="receipt-footer">{data.footer}</p>
+      <div className="machine-face" aria-hidden="true" />
+      <div className="machine-top" aria-hidden="true">
+        <div className="machine-detail">
+          <span>THERMAL RECEIPT PRINTER</span>
+          <span className="ready-light">
+            {printing ? printPhaseLabel(printPhase) : "READY"}
+          </span>
         </div>
+        <div className="printer-slot" />
       </div>
+
+      {hasPrinted ? (
+        <div className={`receipt-wrap is-${printPhase}`}>
+          <div className="paper-window">
+            <article className="receipt" ref={receiptRef}>
+              <header className="receipt-head">
+                <strong>今日精神小票</strong>
+                <span>{data.dateLabel}</span>
+              </header>
+
+              <div className="receipt-status">
+                <div className="status-copy">
+                  <small>今日状态</small>
+                  <strong>{data.status}</strong>
+                </div>
+                <div className="score">
+                  {data.score}
+                  <small>/100</small>
+                </div>
+              </div>
+
+              <blockquote className="receipt-summary">“{data.input}”</blockquote>
+
+              <div className="line-items">
+                {data.items.map((item) => (
+                  <div className="line-item" key={item.label}>
+                    <span>{item.label}</span>
+                    <span className="dots" aria-hidden="true">
+                      ................................
+                    </span>
+                    <strong>{item.value}</strong>
+                  </div>
+                ))}
+              </div>
+
+              <p className="receipt-reasons">
+                <span>主要损耗</span>
+                <strong>{data.reasons.join(" + ")}</strong>
+              </p>
+              <p className="settlement">{data.settlement}</p>
+
+              <footer className="receipt-footer">
+                <span>{data.serial}</span>
+                <span>{data.timeLabel}</span>
+                <small>{data.footer}</small>
+              </footer>
+            </article>
+          </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function SupportCard({ onReturn }: { onReturn: () => void }) {
+  return (
+    <section className="support-card" role="alert">
+      <span className="support-kicker">先暂停一下</span>
+      <h2>这句话先不打印</h2>
+      <p>
+        如果你现在可能伤害自己，请不要独处，先远离可能伤害你的物品，立即联系能陪着你的人或当地紧急服务。
+      </p>
+      <p>你也可以拨打全国统一心理援助热线 12356。</p>
+      <div className="support-actions">
+        <a href="tel:12356">拨打 12356</a>
+        <button type="button" onClick={onReturn}>
+          返回修改
+        </button>
+      </div>
+      <small>判断只在当前浏览器内完成，不记录、不上传。</small>
+    </section>
   );
 }
 
 export default function Home() {
   const [input, setInput] = useState(initialInput);
-  const [receipt, setReceipt] = useState(() => generateReceipt(initialInput));
+  const [receipt, setReceipt] = useState<ReceiptData>(initialReceipt);
+  const [analysisKind, setAnalysisKind] = useState<"scored" | "support">("scored");
+  const [hasPrinted, setHasPrinted] = useState(false);
   const [printPhase, setPrintPhase] = useState<PrintPhase>("idle");
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
-  const receiptRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const receiptRef = useRef<HTMLElement>(null);
   const printTimersRef = useRef<number[]>([]);
   const printing = printPhase !== "idle";
+  const showActions = analysisKind === "scored" && hasPrinted && !printing;
 
   useEffect(() => {
     return () => {
@@ -109,39 +149,62 @@ export default function Home() {
     };
   }, []);
 
-  function printReceipt() {
-    if (printing) return;
+  function clearPrintTimers() {
     printTimersRef.current.forEach((timer) => window.clearTimeout(timer));
     printTimersRef.current = [];
+  }
+
+  function handleInputChange(value: string) {
+    setInput(value);
     setSaveStatus("");
-    setReceipt(generateReceipt(input));
+    if (analysisKind === "support") {
+      setAnalysisKind("scored");
+      setHasPrinted(false);
+    }
+  }
+
+  function printReceipt() {
+    if (printing) return;
+    clearPrintTimers();
+    setSaveStatus("");
+
+    const result = analyzeInput(input);
+    if (result.kind === "support") {
+      setAnalysisKind("support");
+      setHasPrinted(false);
+      setPrintPhase("idle");
+      return;
+    }
+
+    setAnalysisKind("scored");
+    setReceipt(buildReceipt(result.assessment));
+    setHasPrinted(true);
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-
-    buildPrintSequence(reducedMotion).forEach((step) => {
+    for (const step of buildPrintSequence(reducedMotion)) {
       if (step.at === 0) {
         setPrintPhase(step.phase);
-        return;
+        continue;
       }
-
-      const timer = window.setTimeout(() => {
-        setPrintPhase(step.phase);
-      }, step.at);
+      const timer = window.setTimeout(() => setPrintPhase(step.phase), step.at);
       printTimersRef.current.push(timer);
-    });
+    }
+  }
+
+  function returnToEdit() {
+    setAnalysisKind("scored");
+    setHasPrinted(false);
+    window.requestAnimationFrame(() => inputRef.current?.focus());
   }
 
   async function saveReceipt() {
-    if (saving) return;
+    if (saving || !hasPrinted) return;
     setSaving(true);
     setSaveStatus("");
     try {
-      await exportReceipt(
-        receiptRef.current,
-        receiptFilename(receipt.serial),
-      );
+      await exportReceipt(receiptRef.current, receiptFilename(receipt.serial));
       setSaveStatus("已保存到下载文件夹");
     } catch {
       setSaveStatus("保存失败，请直接截图保存");
@@ -151,134 +214,108 @@ export default function Home() {
   }
 
   return (
-    <main className="site-shell">
+    <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="今日精神小票首页">
-          <span className="brand-glyph">M</span>
-          <span>
-            今日精神小票
-            <small>MOOD RECEIPT</small>
-          </span>
+        <a className="brand" href="#main" aria-label="今日精神小票首页">
+          <span className="brand-mark" aria-hidden="true" />
+          今日精神小票
         </a>
-        <span className="privacy-badge">
-          <i /> 本地生成 · 不上传
-        </span>
+        <span className="privacy">内容只在本机处理</span>
       </header>
 
-      <section className="hero" id="top">
+      <section className="workspace" id="main">
         <div className="intro">
-          <p className="eyebrow">A TINY IDEA / 001</p>
-          <h1>
-            把今天的
-            <br />
-            精神状态，
-            <br />
-            <em>打印出来。</em>
-          </h1>
-          <p className="lede">
-            有些疲惫很难解释。
-            <br />
-            那就让它先拥有一张正式凭证。
-          </p>
+          <h1>把今天，打成一张票。</h1>
+          <p className="lede">写下今天发生的事，看看它最后会被结算成什么状态。</p>
 
-          <div className="composer">
-            <label htmlFor="mood-input">今天发生了什么？</label>
+          <label className="field-label" htmlFor="today-input">
+            <span>今天怎么了？</span>
+            <span className="count">{input.length} / 60</span>
+          </label>
+          <div className="input-wrap">
             <textarea
-              id="mood-input"
+              ref={inputRef}
+              id="today-input"
+              aria-describedby="local-hint"
               maxLength={60}
+              rows={4}
               value={input}
-              onChange={(event) => setInput(event.target.value)}
+              onChange={(event) => handleInputChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey) {
                   event.preventDefault();
                   printReceipt();
                 }
               }}
-              placeholder="例如：开了三场会，什么也没决定"
-              rows={3}
+              placeholder="一句话写下今天发生的事"
             />
-            <div className="composer-meta">
-              <span>一句话就够了</span>
-              <span>{input.length}/60</span>
-            </div>
-            <button
-              className={`print-button is-${printPhase}`}
-              type="button"
-              onClick={printReceipt}
-              disabled={printing}
-            >
-              <span>{printPhaseLabel(printPhase)}</span>
-              <b aria-hidden="true">
-                {printPhase === "idle"
-                  ? "↗"
-                  : printPhase === "complete"
-                    ? "✓"
-                    : "···"}
-              </b>
-            </button>
           </div>
 
-          <div className="example-list" aria-label="试试这些例子">
-            <span className="example-label">不知道写什么？</span>
+          <div className="suggestions" aria-label="输入示例">
             {examples.map((example) => (
               <button
+                className="suggestion"
                 type="button"
                 key={example}
-                onClick={() => setInput(example)}
+                onClick={() => handleInputChange(example)}
               >
                 {example}
               </button>
             ))}
           </div>
+
+          <button
+            className={`primary is-${printPhase}`}
+            type="button"
+            onClick={printReceipt}
+            disabled={printing}
+          >
+            <span>{printButtonLabel(printPhase, hasPrinted)}</span>
+            <i aria-hidden="true">{printing ? "•••" : "↗"}</i>
+          </button>
+          <p className="hint" id="local-hint">
+            约 4 秒出纸。结果仅供娱乐，不做心理诊断。
+          </p>
         </div>
 
-        <div className="product-view">
-          <div className="product-caption">
-            <span>你的今日凭证</span>
-            <span aria-live="polite">
-              {printPhase === "idle"
-                ? "LIVE PREVIEW"
-                : printPhaseLabel(printPhase)}
-            </span>
-          </div>
-          <ReceiptCard
-            data={receipt}
-            printPhase={printPhase}
-            receiptRef={receiptRef}
-          />
-          <div className="product-actions">
-            <button
-              className="save-button"
-              type="button"
-              onClick={saveReceipt}
-              disabled={saving || printing}
-            >
-              {saving ? "正在保存…" : "保存这张小票"}
-            </button>
-            <button
-              className="again-button"
-              type="button"
-              onClick={printReceipt}
-              disabled={printing}
-            >
-              再打印一次
-            </button>
-          </div>
-          <p className="save-status" role="status" aria-live="polite">
-            {saveStatus}
-          </p>
-          <p className="product-note">
-            不分析你，只负责把今天打印得像回事。
-          </p>
+        <div className="object-stage">
+          {analysisKind === "support" ? (
+            <SupportCard onReturn={returnToEdit} />
+          ) : (
+            <>
+              <div className="object-shadow" aria-hidden="true" />
+              <ReceiptCard
+                data={receipt}
+                printPhase={printPhase}
+                hasPrinted={hasPrinted}
+                receiptRef={receiptRef}
+              />
+              {showActions ? (
+                <div className="result-actions">
+                  <button
+                    className="result-action save"
+                    type="button"
+                    onClick={saveReceipt}
+                    disabled={saving}
+                  >
+                    {saving ? "正在保存" : "保存小票"}
+                  </button>
+                  <button
+                    className="result-action"
+                    type="button"
+                    onClick={printReceipt}
+                  >
+                    重新打印
+                  </button>
+                </div>
+              ) : null}
+              <p className="save-status" role="status" aria-live="polite">
+                {saveStatus}
+              </p>
+            </>
+          )}
         </div>
       </section>
-
-      <footer className="footer">
-        <span>NO LOGIN</span>
-        <span>NO CLOUD</span>
-        <span>NO THERAPY</span>
-        <span>JUST A RECEIPT</span>
-      </footer>
     </main>
   );
 }
