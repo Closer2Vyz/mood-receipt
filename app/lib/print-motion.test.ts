@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildPrintSequence, printPhaseLabel } from "./print-motion";
+import {
+  buildPrintSequence,
+  printButtonLabel,
+  printPhaseLabel,
+} from "./print-motion";
 
 describe("print motion", () => {
   it("runs the physical sequence in the approved order and timing", () => {
@@ -24,5 +28,12 @@ describe("print motion", () => {
     expect(printPhaseLabel("feeding")).toBe("正在打印…");
     expect(printPhaseLabel("settling")).toBe("正在出纸…");
     expect(printPhaseLabel("complete")).toBe("打印完成");
+  });
+
+  it("distinguishes first print from reprint", () => {
+    expect(printButtonLabel("idle", false)).toBe("开始打印");
+    expect(printButtonLabel("idle", true)).toBe("再打印一次");
+    expect(printButtonLabel("feeding", true)).toBe("正在打印");
+    expect(printButtonLabel("complete", true)).toBe("打印完成");
   });
 });

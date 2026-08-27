@@ -38,3 +38,16 @@ export function printPhaseLabel(phase: PrintPhase) {
 
   return labels[phase];
 }
+
+export function printButtonLabel(phase: PrintPhase, hasPrinted: boolean) {
+  if (phase === "idle") return hasPrinted ? "再打印一次" : "开始打印";
+
+  const labels: Record<Exclude<PrintPhase, "idle">, string> = {
+    warming: "机器预热",
+    feeding: "正在打印",
+    settling: "正在出纸",
+    complete: "打印完成",
+  };
+
+  return labels[phase];
+}
