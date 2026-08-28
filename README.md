@@ -4,6 +4,10 @@
 
 ![今日精神小票预览](docs/media/mood-receipt-preview.png)
 
+## 在线试玩
+
+[立即打开今日精神小票](https://mood-receipt.closervyz314928.chatgpt.site)
+
 ## 它会做什么
 
 - 使用公开、可解释的本地规则，把一句话整理成状态、损耗和原因。
