@@ -4,7 +4,7 @@
 
 **Goal:** Publish the verified static build to a temporary China-mainland-first CloudBase URL and replace the Xiaohongshu main demo link only after direct-access verification.
 
-**Architecture:** Authentication stays in the user's browser and no Tencent key enters the repository or chat. The existing `dist` build is uploaded unchanged with CloudBase CLI, then the returned domain is checked in a browser and finally on the user's no-VPN phone network.
+**Architecture:** Authentication stays in the user's browser and no Tencent key enters the repository or chat. Native Next.js static export produces the `out` directory for CloudBase file hosting, while the existing vinext build remains available for Sites. The returned domain is checked directly and finally on the user's no-VPN phone network.
 
 **Tech Stack:** CloudBase CLI 3.7.2, vinext/Vite static output, Git, GitHub.
 
@@ -57,9 +57,10 @@ Expected: JSON with the static-hosting service state and default domain. If host
 
 **Files:**
 - Modify after deployment verification: `README.md`
+- Create after deployment verification: `docs/social/2026-08-28-xhs-mood-receipt.md`
 
 **Interfaces:**
-- Consumes: verified `dist` output and `MOOD_RECEIPT_TCB_ENV_ID` from Task 1.
+- Consumes: verified `out` output and `MOOD_RECEIPT_TCB_ENV_ID` from Task 1.
 - Produces: the actual fixed `*.tcloudbaseapp.com` URL.
 
 - [ ] **Step 1: Build the exact deployment artifact**
@@ -68,18 +69,18 @@ Run:
 
 ```bash
 npm test
-npm run build
-test -f dist/index.html
+npm run build:static
+test -f out/index.html
 ```
 
-Expected: tests pass, build exits 0, and `dist/index.html` exists.
+Expected: tests pass, build exits 0, and `out/index.html` exists.
 
 - [ ] **Step 2: Upload the static build**
 
 Run:
 
 ```bash
-tcb hosting deploy ./dist --env-id "$MOOD_RECEIPT_TCB_ENV_ID" --concurrency 5 --retry-count 3 --json
+tcb hosting deploy ./out --env-id "$MOOD_RECEIPT_TCB_ENV_ID" --concurrency 5 --retry-count 3 --json
 ```
 
 Expected: JSON reports successful uploads with no failed files.
@@ -107,15 +108,18 @@ Ask the user to disable VPN and open the exact CloudBase URL over mobile data. D
 
 After the user confirms direct access, make the CloudBase URL the first link under `## 在线试玩` in `README.md` and label the existing `chatgpt.site` URL as `备用入口`.
 
-- [ ] **Step 7: Commit and push**
+- [ ] **Step 7: Update the exact Xiaohongshu draft**
+
+Create `docs/social/2026-08-28-xhs-mood-receipt.md` with the approved post copy, the verified CloudBase URL `https://miniapp-d9gi58xuta5d3120e-1465180650.tcloudbaseapp.com`, the GitHub URL `https://github.com/Closer2Vyz/mood-receipt`, and a note that CloudBase is a temporary test entrance rather than a guaranteed nationwide production domain.
+
+- [ ] **Step 8: Commit and push**
 
 Run:
 
 ```bash
-git add README.md
+git add README.md docs/social/2026-08-28-xhs-mood-receipt.md
 git commit -m "docs: publish mainland demo link"
 git push origin HEAD:main
 ```
 
 Expected: `origin/main` advances to the new commit without force-pushing.
-

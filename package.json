@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vinext dev",
     "build": "vinext build",
+    "build:static": "next build",
     "start": "vinext start",
     "test": "vitest run",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next"
