@@ -7,6 +7,7 @@ import {
   buildPrintSequence,
   printButtonLabel,
   printPhaseLabel,
+  printScrollBehavior,
   type PrintPhase,
 } from "./lib/print-motion";
 import { buildReceipt, type ReceiptData } from "./lib/receipt";
@@ -139,6 +140,7 @@ export default function Home() {
   const [saveStatus, setSaveStatus] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const receiptRef = useRef<HTMLElement>(null);
+  const outputRef = useRef<HTMLDivElement>(null);
   const printTimersRef = useRef<number[]>([]);
   const printing = printPhase !== "idle";
   const showActions = analysisKind === "scored" && hasPrinted && !printing;
@@ -183,6 +185,20 @@ export default function Home() {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    const scrollBehavior = printScrollBehavior(
+      window.matchMedia("(max-width: 880px)").matches,
+      reducedMotion,
+    );
+
+    if (scrollBehavior) {
+      inputRef.current?.blur();
+      window.requestAnimationFrame(() => {
+        outputRef.current?.scrollIntoView({
+          behavior: scrollBehavior,
+          block: "start",
+        });
+      });
+    }
     for (const step of buildPrintSequence(reducedMotion)) {
       if (step.at === 0) {
         setPrintPhase(step.phase);
@@ -282,7 +298,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="object-stage">
+        <div className="object-stage" ref={outputRef}>
           {analysisKind === "support" ? (
             <SupportCard onReturn={returnToEdit} />
           ) : (

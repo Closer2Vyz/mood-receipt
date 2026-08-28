@@ -18,4 +18,11 @@ describe("product page contract", () => {
     expect(source).toContain("主要损耗");
     expect(source).toContain("data.reasons");
   });
+
+  it("wires successful mobile printing to the output stage", () => {
+    expect(source).toContain("const outputRef = useRef<HTMLDivElement>(null)");
+    expect(source).toContain("ref={outputRef}");
+    expect(source).toContain("printScrollBehavior(");
+    expect(source).toContain("outputRef.current?.scrollIntoView");
+  });
 });

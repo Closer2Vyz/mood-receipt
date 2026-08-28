@@ -913,6 +913,7 @@ textarea:focus-visible {
   .object-stage {
     min-height: 650px;
     margin-top: 28px;
+    scroll-margin-top: 12px;
   }
 
   .printer {
