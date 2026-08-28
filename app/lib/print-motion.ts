@@ -51,3 +51,11 @@ export function printButtonLabel(phase: PrintPhase, hasPrinted: boolean) {
 
   return labels[phase];
 }
+
+export function printScrollBehavior(
+  isMobile: boolean,
+  reducedMotion: boolean,
+): "smooth" | "auto" | null {
+  if (!isMobile) return null;
+  return reducedMotion ? "auto" : "smooth";
+}

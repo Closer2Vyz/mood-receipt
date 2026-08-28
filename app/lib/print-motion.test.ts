@@ -3,6 +3,7 @@ import {
   buildPrintSequence,
   printButtonLabel,
   printPhaseLabel,
+  printScrollBehavior,
 } from "./print-motion";
 
 describe("print motion", () => {
@@ -35,5 +36,12 @@ describe("print motion", () => {
     expect(printButtonLabel("idle", true)).toBe("再打印一次");
     expect(printButtonLabel("feeding", true)).toBe("正在打印");
     expect(printButtonLabel("complete", true)).toBe("打印完成");
+  });
+
+  it("only follows a print on mobile and respects reduced motion", () => {
+    expect(printScrollBehavior(true, false)).toBe("smooth");
+    expect(printScrollBehavior(true, true)).toBe("auto");
+    expect(printScrollBehavior(false, false)).toBeNull();
+    expect(printScrollBehavior(false, true)).toBeNull();
   });
 });
