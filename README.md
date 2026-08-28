@@ -6,7 +6,8 @@
 
 ## 在线试玩
 
-[立即打开今日精神小票](https://mood-receipt.closervyz314928.chatgpt.site)
+- [国内测试入口](https://miniapp-d9gi58xuta5d3120e-1465180650.tcloudbaseapp.com)
+- [备用入口](https://mood-receipt.closervyz314928.chatgpt.site)
 
 ## 它会做什么
 
